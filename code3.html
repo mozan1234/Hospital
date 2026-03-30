@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام GCMST لإدارة الطرود</title>
+    <style>
+        :root { --p: #2c3e50; --s: #e67e22; --bg: #f4f7f6; --white: #ffffff; --danger: #e74c3c; }
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; margin: 0; background: var(--bg); direction: rtl; }
+        
+        nav { background: var(--p); padding: 15px 5%; display: flex; justify-content: space-between; align-items: center; color: white; position: sticky; top: 0; z-index: 1000; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .logo { font-size: 24px; font-weight: bold; }
+        .nav-links button { background: rgba(255,255,255,0.1); border: 1px solid white; color: white; padding: 10px 18px; cursor: pointer; border-radius: 8px; margin: 0 5px; transition: 0.3s; font-size: 14px; }
+        .nav-links button:hover { background: var(--s); border-color: var(--s); }
+
+        .screen { display: none; padding: 40px 10%; animation: slideIn 0.3s ease-out; }
+        .screen.active { display: block; }
+        @keyframes slideIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card { background: var(--white); padding: 30px; border-radius: 15px; box-shadow: 0 5px 25px rgba(0,0,0,0.08); margin-bottom: 20px; }
+        h2 { color: var(--p); border-bottom: 2px solid var(--s); padding-bottom: 10px; margin-top: 0; }
+        input, select { padding: 14px; border: 1px solid #ddd; border-radius: 10px; margin: 12px 0; width: 100%; box-sizing: border-box; font-size: 16px; }
+        .btn-main { background: var(--s); color: white; border: none; padding: 15px; border-radius: 10px; cursor: pointer; width: 100%; font-weight: bold; font-size: 18px; transition: 0.3s; }
+        .btn-main:hover { background: #d35400; }
+
+        /* أزرار الحذف الجديدة */
+        .btn-delete { background: var(--danger); color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; transition: 0.2s; }
+        .btn-delete:hover { background: #c0392b; }
+        .btn-clear-all { background: var(--danger); color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; float: left; font-weight: bold; margin-bottom: 10px; }
+
+        .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 25px; }
+        .stat-box { background: var(--white); padding: 20px; border-radius: 12px; text-align: center; border-bottom: 5px solid var(--s); }
+        .stat-box span { display: block; font-size: 28px; font-weight: bold; color: var(--p); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 10px; overflow: hidden; }
+        th, td { padding: 15px; border-bottom: 1px solid #eee; text-align: center; }
+        th { background: #f8f9fa; color: var(--p); }
+        .badge { padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: bold; }
+        .badge-pending { background: #fff3e0; color: #e65100; }
+        .badge-done { background: #e8f5e9; color: #2e7d32; }
+        .badge-fail { background: #ffebee; color: #c62828; }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="logo">نظام GCMST 📦</div>
+        <div class="nav-links">
+            <button onclick="changeScreen('reception')">الاستقبال</button>
+            <button onclick="changeScreen('customer')">تتبع العميل</button>
+            <button onclick="changeScreen('courier')">المندوب</button>
+            <button onclick="changeScreen('admin')">الإدارة</button>
+            <button><a  style="color: #f4f7f6;" href="contact.html">التواصل</a></button>
+
+        </div>
+    </nav>
+
+    <section id="reception" class="screen active">
+        <div class="card">
+            <h2>📝 تسجيل شحنة جديدة</h2>
+            <label>اسم المرسل:</label>
+            <input type="text" id="sName" placeholder="مثلاً: أحمد عثمان">
+            <label>اسم المستلم:</label>
+            <input type="text" id="rName" placeholder="مثلاً: محمد إسماعيل">
+            <label>المدينة الوجهة:</label>
+            <input type="text" id="cityInput" placeholder="مثلاً: الخرطوم">
+            <button class="btn-main" onclick="processNewPackage()">إصدار رقم التتبع وطباعة الملصق</button>
+        </div>
+    </section>
+
+    <section id="customer" class="screen">
+        <div class="card" style="text-align: center;">
+            <h2>🔍 تتبع حالة شحنتك</h2>
+            <input type="text" id="searchId" placeholder="أدخل الرقم المكون من 8 خانات">
+            <button class="btn-main" onclick="trackPackage()">ابحث الآن</button>
+            <div id="resultDisplay" style="margin-top: 30px;"></div>
+        </div>
+    </section>
+
+    <section id="courier" class="screen">
+        <h2>🚚 مهام التوصيل الميداني</h2>
+        <div id="courierTasks"></div>
+    </section>
+
+    <section id="admin" class="screen">
+        <div class="stats-row">
+            <div class="stat-box"><small>إجمالي الطرود</small><span id="countTotal">0</span></div>
+            <div class="stat-box"><small>بانتظار التسليم</small><span id="countWait">0</span></div>
+            <div class="stat-box"><small>تم تسليمها</small><span id="countDone">0</span></div>
+        </div>
+        <div class="card">
+            <div style="overflow: hidden;">
+                <h2 style="float: right; border:none;">📊 تقرير حركة الطرود</h2>
+                <button class="btn-clear-all" onclick="clearAllData()">🗑️ مسح كافة البيانات</button>
+            </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>رقم التتبع</th>
+                        <th>المستلم</th>
+                        <th>الوجهة</th>
+                        <th>الحالة</th>
+                        <th>إجراء</th>
+                    </tr>
+                </thead>
+                <tbody id="adminTableBody"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <script>
+        let packagesDB = JSON.parse(localStorage.getItem('gcmst_db_v2')) || [];
+
+        function changeScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+            if(screenId === 'admin') updateAdminUI();
+            if(screenId === 'courier') updateCourierUI();
+        }
+
+        function processNewPackage() {
+            const sender = document.getElementById('sName').value.trim();
+            const receiver = document.getElementById('rName').value.trim();
+            const city = document.getElementById('cityInput').value.trim();
+
+            if(!sender || !receiver || !city) {
+                alert("⚠️ تنبيه: يرجى إدخال كافة بيانات الشحنة (المرسل، المستلم، والوجهة)");
+                return;
+            }
+
+            const id = Math.floor(10000000 + Math.random() * 90000000);
+
+            const newPackage = {
+                id: id,
+                sender: sender,
+                receiver: receiver,
+                city: city,
+                status: "في انتظار التوزيع",
+                timestamp: new Date().toLocaleString('ar-EG')
+            };
+
+            packagesDB.push(newPackage);
+            localStorage.setItem('gcmst_db_v2', JSON.stringify(packagesDB));
+
+            alert("✅ تم تسجيل الطرد بنجاح!\nرقم التتبع الخاص بك هو: " + id);
+
+            document.getElementById('sName').value = "";
+            document.getElementById('rName').value = "";
+            document.getElementById('cityInput').value = "";
+        }
+
+        function trackPackage() {
+            const searchId = document.getElementById('searchId').value.trim();
+            const pkg = packagesDB.find(p => p.id == searchId);
+            const display = document.getElementById('resultDisplay');
+
+            if(pkg) {
+                display.innerHTML = `
+                    <div class="card" style="border-right: 8px solid var(--s); text-align: right;">
+                        <h3 style="margin:0; color:var(--p)">الحالة: ${pkg.status}</h3>
+                        <p><b>رقم الشحنة:</b> ${pkg.id}</p>
+                        <p><b>المستلم:</b> ${pkg.receiver}</p>
+                        <p><b>الوجهة:</b> ${pkg.city}</p>
+                        <hr>
+                        <small>توقيت آخر تحديث: ${pkg.timestamp}</small>
+                    </div>`;
+            } else {
+                display.innerHTML = `<p style="color:red; font-weight:bold;">❌ عذراً، رقم التتبع هذا غير مسجل لدينا.</p>`;
+            }
+        }
+
+        function updateCourierUI() {
+            const list = document.getElementById('courierTasks');
+            if(packagesDB.length === 0) {
+                list.innerHTML = "<p>لا توجد طرود حالياً.</p>";
+                return;
+            }
+            list.innerHTML = packagesDB.map(p => `
+                <div class="card">
+                    <p><b>طرد #${p.id}</b> | المستلم: ${p.receiver}</p>
+                    <p>الموقع: ${p.city} | الحالة: <span class="badge ${getStatusClass(p.status)}">${p.status}</span></p>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button onclick="updatePackageStatus(${p.id}, 'تم التسليم بنجاح')" style="background:#27ae60; color:white; border:none; padding:10px; border-radius:5px; flex:1; cursor:pointer;">✅ تسليم</button>
+                        <button onclick="updatePackageStatus(${p.id}, 'فشل: العميل لا يرد')" style="background:#e74c3c; color:white; border:none; padding:10px; border-radius:5px; flex:1; cursor:pointer;">📞 لا يرد</button>
+                        <button onclick="updateStatusWithPrompt(${p.id})" style="background:#34495e; color:white; border:none; padding:10px; border-radius:5px; flex:1; cursor:pointer;">⚙️ أخرى</button>
+                    </div>
+                </div>
+            `).reverse().join('');
+        }
+
+        function updatePackageStatus(id, newStatus) {
+            let pkg = packagesDB.find(p => p.id == id);
+            if(pkg) {
+                pkg.status = newStatus;
+                pkg.timestamp = new Date().toLocaleString('ar-EG');
+                localStorage.setItem('gcmst_db_v2', JSON.stringify(packagesDB));
+                updateCourierUI();
+                alert("تم تحديث حالة الطرد رقم " + id);
+            }
+        }
+
+        function updateStatusWithPrompt(id) {
+            const customStatus = prompt("أدخل الحالة الجديدة (مثلاً: العنوان خطأ، تأجيل طلب العميل):");
+            if(customStatus) updatePackageStatus(id, customStatus);
+        }
+
+        // --- وظائف المسح الجديدة ---
+
+        function deletePackage(id) {
+            if(confirm("هل أنت متأكد من حذف هذا الطرد نهائياً؟")) {
+                packagesDB = packagesDB.filter(p => p.id !== id);
+                localStorage.setItem('gcmst_db_v2', JSON.stringify(packagesDB));
+                updateAdminUI();
+            }
+        }
+
+        function clearAllData() {
+            if(confirm("⚠️ تحذير: سيتم مسح كافة البيانات المسجلة في النظام. هل أنت متأكد؟")) {
+                packagesDB = [];
+                localStorage.setItem('gcmst_db_v2', JSON.stringify(packagesDB));
+                updateAdminUI();
+            }
+        }
+
+        function updateAdminUI() {
+            const table = document.getElementById('adminTableBody');
+            table.innerHTML = packagesDB.map(p => `
+                <tr>
+                    <td><b>${p.id}</b></td>
+                    <td>${p.receiver}</td>
+                    <td>${p.city}</td>
+                    <td><span class="badge ${getStatusClass(p.status)}">${p.status}</span></td>
+                    <td><button class="btn-delete" onclick="deletePackage(${p.id})">حذف</button></td>
+                </tr>
+            `).reverse().join('');
+
+            document.getElementById('countTotal').innerText = packagesDB.length;
+            document.getElementById('countWait').innerText = packagesDB.filter(p => !p.status.includes('نجاح')).length;
+            document.getElementById('countDone').innerText = packagesDB.filter(p => p.status.includes('نجاح')).length;
+        }
+
+        function getStatusClass(status) {
+            if(status.includes('نجاح')) return 'badge-done';
+            if(status.includes('فشل')) return 'badge-fail';
+            return 'badge-pending';
+        }
+    </script>
+</body>
+</html>
